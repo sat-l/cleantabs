@@ -1,0 +1,84 @@
+# cleantabs configuration
+# Edit values, then reload the extension (chrome://extensions or edge://extensions).
+# Durations: 30s, 10m, 1h, 6h, 1d. Everything stays on this computer.
+
+features:
+  projects: false                 # AI project suggestions, project groups and "Move to". Set true to turn back on.
+
+tracking:
+  idle_threshold_sec: 60          # stop counting active time after this much input inactivity
+  flush_interval_sec: 30          # how often active time is saved
+  ignore_url_prefixes:            # never tracked
+    - "chrome://"
+    - "edge://"
+    - "about:"
+    - "chrome-extension://"
+    - "extension://"
+
+views:
+  default_view: window            # window | domain | recency | stale | parked | project (needs features.projects)
+  recency_buckets: [10m, 1h, 6h, 1d]   # anything beyond the last bucket is "older"
+  recency_by: last_used           # last_used (viewed or loaded, whichever is later) | last_loaded
+  strip_www: true
+
+stale:
+  never_activated_after: 1h       # opened but never looked at
+  inactive_after: 1d              # not activated for this long
+  snooze: 1d                      # "keep" hides a tab from the stale list for this long
+  exclude_pinned: true
+  exclude_audible: true
+  exclude_domains: []             # e.g. ["mail.google.com", "outlook.office.com"]
+  default_action: park            # park | close
+
+stats:
+  auto_open:
+    enabled: true
+    threshold_min: 30             # open stats when today's active time on one project or domain crosses this
+    repeat_every_min: 30          # fire again for the same project/domain after this much more time
+    applies_to: [project, domain]
+    mode: notification            # system notification; clicking it opens the stats page
+    quiet_hours: null             # e.g. { start: "22:00", end: "07:00" }
+  day_starts_at: "04:00"          # local time; late-night work counts toward the previous day
+  week_starts_on: monday
+
+ai:
+  enabled: true
+  model: all-MiniLM-L6-v2         # in models/all-MiniLM-L6-v2/ (run tools/fetch-model.ps1 once); never downloaded at runtime
+  inputs: [domain, title]         # what the model sees per tab
+  use_page_text: false            # off for now; would require access to all sites
+  page_text_chars: 1000
+  cluster_similarity: 0.45        # 0..1, higher = smaller, tighter projects
+  min_cluster_size: 2
+  recluster_interval_min: 15      # while the side panel is open; "Suggest groups" runs it any time
+  max_latency_sec: 5
+  auto_apply_confidence: null     # null = always ask; e.g. 0.9 to auto-apply very confident groups
+  use_gemini_nano_if_available: true   # reserved: not used yet (Chrome-only option for naming projects)
+  # Site categories. Tabs from these sites that don't belong to a topic project are grouped by
+  # category (e.g. Amazon + Slickdeals -> Shopping). "amazon.*" matches amazon.com, amazon.co.uk, ...
+  # Add your own categories or sites; delete a category to turn it off.
+  categories:
+    Shopping: [amazon.*, slickdeals.net, ebay.*, walmart.com, target.com, bestbuy.com, costco.com, etsy.com,
+               aliexpress.com, temu.com, newegg.com, homedepot.com, lowes.com, ikea.com, wayfair.com,
+               camelcamelcamel.com, dealnews.com, bhphotovideo.com, macys.com, nordstrom.com, zappos.com]
+    Social: [facebook.com, instagram.com, x.com, twitter.com, reddit.com, linkedin.com, threads.net, bsky.app]
+    Video: [youtube.com, netflix.com, twitch.tv, primevideo.com, hulu.com, disneyplus.com, max.com]
+    Email & chat: [mail.google.com, outlook.live.com, outlook.office.com, teams.microsoft.com, slack.com,
+                   discord.com, web.whatsapp.com, mail.yahoo.com]
+    News: [news.google.com, cnn.com, bbc.com, bbc.co.uk, nytimes.com, theverge.com, news.ycombinator.com,
+           reuters.com, apnews.com, washingtonpost.com]
+
+tab_groups:
+  apply_native_groups: true
+  collapse_inactive_groups: false
+  colors: [blue, green, yellow, purple, cyan, orange, pink, red, grey]  # Chromium tab group colors, assigned in order
+
+history:
+  park_on_close: true
+  retention_days: 90
+  archive_after_inactive: 14d     # suggest archiving projects untouched this long
+
+ui:
+  open_side_panel_on_action_click: true
+  refresh_sec: 15                 # how often the side panel refreshes times while open
+  # Keyboard shortcuts (defaults Alt+Shift+T panel, Alt+Shift+S stats) are changed in
+  # chrome://extensions/shortcuts or edge://extensions/shortcuts, not here.

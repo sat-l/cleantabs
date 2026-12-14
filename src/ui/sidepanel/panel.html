@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>cleantabs</title>
+  <link rel="stylesheet" href="../common.css" />
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <header>
+    <div class="top">
+      <strong>cleantabs</strong>
+      <span id="summary" class="muted"></span>
+      <button id="collapse-all" class="link">Collapse all</button>
+      <button id="open-stats" title="Open stats (Alt+Shift+S)">Stats</button>
+    </div>
+    <nav id="tabs">
+      <button data-view="window">Windows</button>
+      <button data-view="project">Projects <span class="badge accent" id="suggest-count"></span></button>
+      <button data-view="domain">Domain</button>
+      <button data-view="recency">Recent</button>
+      <button data-view="stale">Stale <span class="badge" id="stale-count"></span></button>
+      <button data-view="parked">Parked <span class="badge" id="parked-count"></span></button>
+    </nav>
+  </header>
+  <div id="warnings"></div>
+  <div id="toolbar"></div>
+  <main id="list"></main>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

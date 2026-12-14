@@ -1,0 +1,6 @@
+# AI model files are downloaded by the user (tools/fetch-model.*), never committed
+models/**/*.onnx
+models/**/vocab.txt
+node_modules/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>cleantabs stats</title>
+  <link rel="icon" href="../../../icons/icon32.png" />
+  <link rel="stylesheet" href="stats.css" />
+</head>
+<body class="viz-root">
+  <div class="wrap">
+    <header>
+      <div class="brand"><img src="../../../icons/icon48.png" alt="" /><span>cleantabs</span></div>
+      <div id="ranges" role="group" aria-label="Date range">
+        <button data-range="today">Today</button>
+        <button data-range="yesterday">Yesterday</button>
+        <button data-range="week">This week</button>
+        <button data-range="last7">Last 7 days</button>
+      </div>
+    </header>
+
+    <div id="focus-note"></div>
+
+    <section class="hero card">
+      <div>
+        <div class="label" id="hero-label">Active time today</div>
+        <div class="hero-value" id="hero-value">0m</div>
+      </div>
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 id="activity-title">Activity by hour</h2>
+        <span class="sub" id="activity-sub"></span>
+      </div>
+      <div class="chart" id="activity"></div>
+    </section>
+
+    <div class="grid2">
+      <section class="card" id="projects-card">
+        <div class="card-head"><h2>By project</h2></div>
+        <div id="projects"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>By domain</h2><span class="sub">top 10</span></div>
+        <div id="domains"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Top pages</h2></div>
+        <div id="pages"></div>
+      </section>
+    </div>
+
+    <p class="foot">Active time counts only while a tab is in front, its window is focused, and you're using the computer. Everything here stays on this computer.</p>
+  </div>
+  <div id="tip" role="tooltip" hidden></div>
+  <script type="module" src="stats.js"></script>
+</body>
+</html>

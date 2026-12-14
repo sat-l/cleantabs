@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "cleantabs",
+  "version": "0.4.0",
+  "description": "Tracks your tabs and organizes them into what you're working on. Everything stays on your computer.",
+  "minimum_chrome_version": "116",
+  "background": { "service_worker": "src/background/sw.js", "type": "module" },
+  "action": { "default_title": "Open cleantabs", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" } },
+  "side_panel": { "default_path": "src/ui/sidepanel/panel.html" },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "permissions": ["tabs", "tabGroups", "storage", "unlimitedStorage", "sidePanel", "idle", "alarms", "notifications"],
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+T" }, "description": "Open the cleantabs side panel" },
+    "open-stats": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Open cleantabs stats" }
+  },
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" }
+}

@@ -123,6 +123,9 @@ node tests/e2e-step2.mjs . /tmp/shots          # AI grouping, needs the model fi
 node tests/screenshots.mjs . docs/screenshots  # regenerate README screenshots
 ```
 
+Releases are automatic: bump `version` in `manifest.json` on `main` and the
+[Release workflow](.github/workflows/release.yml) builds the zip and publishes `v<version>`.
+
 Use Chrome for Testing or Chromium for the end-to-end tests. Branded Chrome no longer allows loading
 extensions from the command line.
 

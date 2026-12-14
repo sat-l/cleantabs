@@ -1,0 +1,63 @@
+# Publishes a GitHub release whenever manifest.json's version changes on main.
+# Storage-light by design: the zip is built in the runner's temp space and attached to the
+# release only. No workflow artifacts, no caches.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: echo "version=$(jq -r .version manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if this version is already released
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Release v${{ steps.v.outputs.version }} already exists, nothing to do."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip
+        if: steps.exists.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/cleantabs"
+          mkdir -p "$out"
+          git archive HEAD manifest.json config.yaml README.md LICENSE icons src vendor tools models | tar -x -C "$out"
+          (cd "$RUNNER_TEMP" && zip -qr "cleantabs-v${{ steps.v.outputs.version }}.zip" cleantabs)
+          ls -l "$RUNNER_TEMP"/*.zip
+
+      - name: Publish release
+        if: steps.exists.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v="v${{ steps.v.outputs.version }}"
+          sed "s/VERSION/$v/" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$v" "$RUNNER_TEMP/cleantabs-$v.zip" \
+            --target "$GITHUB_SHA" \
+            --title "cleantabs $v" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes

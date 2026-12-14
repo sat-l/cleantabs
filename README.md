@@ -11,9 +11,7 @@ Works in **Google Chrome** and **Microsoft Edge**.
 > **100% local. No tracking, no telemetry, ever.**
 > cleantabs has no servers, no accounts, no analytics and no crash reporting. Your tab history,
 > active time and parked tabs are stored only in your own browser and are never sent anywhere.
-> The extension makes **no network requests**, with one exception you control: if you turn on the
-> optional AI feature and click **Download AI model**, it downloads the model file from Hugging Face.
-> That is a plain file download. No tab data is sent with it. See [Privacy](#privacy).
+> The extension makes **no network requests**.
 
 <p>
   <img src="docs/screenshots/panel-windows.png" alt="Side panel, Windows view" width="300">

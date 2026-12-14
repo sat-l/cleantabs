@@ -1,7 +1,12 @@
 // v0.4: projects off by default, Windows default view, per-tab Park button, domain -> own window, stats charts.
 import http from "node:http";
-import { launch, tmp } from "./browser.mjs";
-const [ext, out] = process.argv.slice(2);
+import path from "node:path";
+import fs from "node:fs";
+import { launch, tmp, checker } from "./browser.mjs";
+const ext = path.resolve(process.argv[2] ?? ".");
+const out = process.argv[3] ?? tmp("cleantabs-e2e");
+fs.mkdirSync(out, { recursive: true });
+const t = checker("e2e (v0.4)");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
@@ -22,7 +27,9 @@ await panel.goto(`chrome-extension://${id}/src/ui/sidepanel/panel.html`);
 await sleep(1200);
 const nav = await panel.$$eval("nav button", (b) => b.map((x) => x.textContent.trim() + (x.classList.contains("active") ? "*" : "")));
 console.log("nav:", nav.join(" | "));
-console.log("move selects present:", await panel.$$eval("select.move", (s) => s.length));
+t.ok(nav[0] === "Windows*" || nav.some((n) => /^Windows\*$/.test(n)), "Windows is the default view");
+t.ok(!nav.some((n) => /^Projects/.test(n)), "no Projects tab while features.projects is false");
+t.ok((await panel.$$eval("select.move", (s) => s.length)) === 0, "no Move-to menus while projects are off");
 await panel.screenshot({ path: `${out}/v04-windows.png` });
 
 // park a single tab via its icon
@@ -32,7 +39,9 @@ await row.hover();
 await row.locator("button.park").click();
 await sleep(800);
 const parked = await panel.textContent("#parked-count");
-console.log(`park icon: rows ${before} -> ${await panel.$$eval(".row", (r) => r.length)}, parked badge "${parked}"`);
+const afterPark = await panel.$$eval(".row", (r) => r.length);
+console.log(`park icon: rows ${before} -> ${afterPark}, parked badge "${parked}"`);
+t.ok(afterPark === before - 1 && parked === "1", "the per-tab Park icon parks one tab");
 
 // domain -> own window
 await panel.click('nav button[data-view="domain"]');
@@ -43,6 +52,7 @@ await head.locator("button", { hasText: "Own window" }).click();
 await sleep(1200);
 const wins = await sw.evaluate(async () => (await chrome.windows.getAll({ populate: true })).map((w) => w.tabs.map((t) => t.title).join(", ")));
 console.log("windows after Own window:", JSON.stringify(wins));
+t.ok(wins.some((w) => w.split(", ").sort().join() === "Docs A,Docs B,Docs C"), "Own window moves all of a domain's tabs into one new window");
 await panel.click('nav button[data-view="window"]');
 await sleep(600);
 console.log("windows view:", await panel.$$eval(".group .name", (n) => n.map((x) => x.textContent)));
@@ -83,14 +93,26 @@ stats.on("pageerror", (e) => errors.push("stats: " + e.message));
 await stats.setViewportSize({ width: 1100, height: 1000 });
 await stats.goto(`chrome-extension://${id}/src/ui/stats/stats.html`);
 await sleep(1500);
+// Today's seeded log adds up to 5h 17m (plus any real time the test itself accrued, under a minute).
+const hero = await stats.textContent("#hero-value");
+t.ok(/^5h 1[78]m$/.test(hero), `today's total matches the time log (${hero})`);
+t.ok((await stats.$$eval("#domains .bar-row", (r) => r.length)) >= 8, "every domain gets a bar");
+t.ok((await stats.textContent("#kpis")).includes("github.com"), "top site is github.com");
+t.ok((await stats.$$eval("#activity svg .hit", (r) => r.length)) === 24, "hourly chart has 24 columns");
 await stats.screenshot({ path: `${out}/v04-stats-today.png`, fullPage: true });
 await stats.click('#ranges button[data-range="last7"]');
 await sleep(1000);
 await stats.screenshot({ path: `${out}/v04-stats-week.png`, fullPage: true });
 await stats.hover("#activity svg .hit:nth-of-type(3)");
-console.log("tooltip:", await stats.textContent("#tip"));
+const tipText = await stats.textContent("#tip");
+console.log("tooltip:", tipText);
+t.ok(/\d/.test(tipText ?? ""), "chart tooltip shows a value");
+const weekHero = await stats.textContent("#hero-value");
+t.ok(weekHero !== "0s", `last-7-days total is shown (${weekHero})`);
 await stats.emulateMedia({ colorScheme: "dark" });
 await stats.screenshot({ path: `${out}/v04-stats-dark.png`, fullPage: true });
-console.log("projects card hidden:", await stats.$eval("#projects-card", (e) => e.hidden));
+t.ok(await stats.$eval("#projects-card", (e) => e.hidden), "projects card is hidden while projects are off");
 console.log("errors:", errors.length ? errors : "none");
+t.ok(errors.length === 0, "no errors in the panel or stats page");
 await ctx.close(); srv.close();
+t.done();

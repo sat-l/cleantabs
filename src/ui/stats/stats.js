@@ -1,6 +1,7 @@
 import { getConfig, formatDuration } from "../../lib/config.js";
 import { db } from "../../lib/db.js";
-import { dayKey, isIgnored } from "../../lib/util.js";
+import { isIgnored } from "../../lib/util.js";
+import { dayRange, aggregate } from "../../lib/stats.js";
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -39,27 +40,6 @@ function showTip(e, value, label) {
   tip.style.top = `${Math.max(8, y - tip.offsetHeight - 10)}px`;
 }
 const hideTip = () => (tip.hidden = true);
-
-// ---------- date ranges ----------
-function addDays(day, n) {
-  const d = new Date(day + "T12:00:00");
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function dayRange(r) {
-  const today = dayKey(Date.now(), config);
-  if (r === "today") return { from: today, to: today, label: "today" };
-  if (r === "yesterday") { const y = addDays(today, -1); return { from: y, to: y, label: "yesterday" }; }
-  if (r === "last7") return { from: addDays(today, -6), to: today, label: "in the last 7 days" };
-  const startDow = config.stats.week_starts_on === "sunday" ? 0 : 1;
-  const back = (new Date(today + "T12:00:00").getDay() - startDow + 7) % 7;
-  return { from: addDays(today, -back), to: today, label: "this week" };
-}
-function daysBetween(from, to) {
-  const out = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
-  return out;
-}
 
 // ---------- column chart ----------
 function niceStep(maxMs) {
@@ -153,34 +133,26 @@ function hourLabel(h) {
 async function render() {
   for (const b of document.querySelectorAll("#ranges button")) b.classList.toggle("active", b.dataset.range === range);
   await chrome.runtime.sendMessage({ type: "flush" }).catch(() => {});
-  const { from, to, label } = dayRange(range);
+  const { from, to, label } = dayRange(range, config);
   const [rows, projectsAll, tabs] = await Promise.all([db.timelogRange(from, to), db.all("projects"), chrome.tabs.query({})]);
-  const total = rows.reduce((s, r) => s + r.activeMs, 0);
   const projectsOn = config.features.projects;
+  const agg = aggregate(rows, { from, to, projects: projectsAll, projectsOn });
+  const { total, domains } = agg;
 
   // hero + KPIs
   $("#hero-label").textContent = `Active time ${label}`;
   $("#hero-value").textContent = formatDuration(total);
-  const byDomain = new Map();
-  for (const r of rows) byDomain.set(r.domain, (byDomain.get(r.domain) ?? 0) + r.activeMs);
-  const domains = [...byDomain].map(([d, ms]) => ({ key: `domain:${d}`, label: d, ms })).sort((a, b) => b.ms - a.ms);
 
   const single = from === to;
   let cols;
   if (single) {
-    const hours = new Array(24).fill(0);
-    for (const r of rows) for (const [h, ms] of Object.entries(r.hours ?? {})) hours[Number(h)] += ms;
-    cols = hours.map((ms, h) => ({ ms, ...hourLabel(h) }));
+    cols = agg.hours.map((ms, h) => ({ ms, ...hourLabel(h) }));
     $("#activity-title").textContent = "Activity by hour";
-    const untimed = total - hours.reduce((a, b) => a + b, 0);
-    $("#activity-sub").textContent = untimed > 60000 ? `${formatDuration(untimed)} recorded before hourly tracking started isn't shown` : "";
+    $("#activity-sub").textContent = agg.untimed > 60000 ? `${formatDuration(agg.untimed)} recorded before hourly tracking started isn't shown` : "";
   } else {
-    const days = daysBetween(from, to);
-    const per = new Map(days.map((d) => [d, 0]));
-    for (const r of rows) per.set(r.day, (per.get(r.day) ?? 0) + r.activeMs);
-    cols = days.map((d) => {
-      const dt = new Date(d + "T12:00:00");
-      return { ms: per.get(d), short: dt.toLocaleDateString(undefined, { weekday: "short" }), long: dt.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) };
+    cols = agg.days.map(({ day, ms }) => {
+      const dt = new Date(day + "T12:00:00");
+      return { ms, short: dt.toLocaleDateString(undefined, { weekday: "short" }), long: dt.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) };
     });
     $("#activity-title").textContent = "Activity by day";
     $("#activity-sub").textContent = "";
@@ -203,26 +175,10 @@ async function render() {
   // projects
   $("#projects-card").hidden = !projectsOn;
   document.querySelector(".grid2").classList.toggle("no-projects", !projectsOn);
-  if (projectsOn) {
-    const projects = new Map(projectsAll.map((p) => [p.id, p]));
-    const byProject = new Map();
-    for (const r of rows) {
-      const k = r.projectId && projects.has(r.projectId) ? r.projectId : "";
-      byProject.set(k, (byProject.get(k) ?? 0) + r.activeMs);
-    }
-    const projRows = [...byProject].map(([id, ms]) => ({ key: id ? `project:${id}` : "project:none", label: id ? projects.get(id).name : "Unsorted", ms })).sort((a, b) => b.ms - a.ms);
-    $("#projects").replaceChildren(rankedBars(projRows, total, { focusKey: focus }));
-  }
+  if (projectsOn) $("#projects").replaceChildren(rankedBars(agg.projects, total, { focusKey: focus }));
   $("#domains").replaceChildren(rankedBars(domains, total, { focusKey: focus }));
 
-  const byPage = new Map();
-  for (const r of rows) {
-    const p = byPage.get(r.url) ?? { ms: 0, title: r.title, domain: r.domain };
-    p.ms += r.activeMs;
-    p.title = r.title || p.title;
-    byPage.set(r.url, p);
-  }
-  const pages = [...byPage].map(([url, p]) => ({ key: url, label: p.title || url, sub: p.domain, href: url, title: url, ms: p.ms })).sort((a, b) => b.ms - a.ms).slice(0, 10);
+  const pages = agg.pages;
   $("#pages").replaceChildren(rankedBars(pages, total, { limit: 11 }));
 
   if (focus && range === "today") {

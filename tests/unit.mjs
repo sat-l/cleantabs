@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-const root = process.argv[2];
-const yamlText = (await import("node:fs")).readFileSync(root + "/config.yaml", "utf8");
+import { pathToFileURL, fileURLToPath } from "node:url";
+import nodePath from "node:path";
+// Repo root: first argument, or the folder above tests/. Made absolute so `node tests/unit.mjs .` works.
+const rootDir = nodePath.resolve(process.argv[2] && !process.argv[2].startsWith("-") ? process.argv[2] : fileURLToPath(new URL("..", import.meta.url)));
+const root = pathToFileURL(rootDir).href;
+const yamlText = (await import("node:fs")).readFileSync(rootDir + "/config.yaml", "utf8");
 globalThis.chrome = { runtime: { getURL: (p) => p } };
 let body = yamlText;
 globalThis.fetch = async () => ({ text: async () => body });
@@ -50,7 +54,7 @@ console.log("unit tests passed");
 // ---------- step 2: tokenizer + clustering ----------
 const { WordPiece } = await import(root + "/src/ai/tokenizer.js");
 const fs = await import("node:fs");
-const vocabPath = root + "/models/all-MiniLM-L6-v2/vocab.txt";
+const vocabPath = rootDir + "/models/all-MiniLM-L6-v2/vocab.txt";
 if (fs.existsSync(vocabPath)) {
   const wp = new WordPiece(fs.readFileSync(vocabPath, "utf8"));
   const ids = wp.encode("Hello, World! unaffable");

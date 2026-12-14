@@ -1,0 +1,70 @@
+# Runs the tests on every push (and on pull requests from forks).
+# Storage-light like the release workflow: no caches, no uploaded artifacts. Results and the
+# coverage table are in the job logs only.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests and coverage
+    # Same-repo pull requests are already covered by the push run.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests with coverage (US Eastern, to cover daylight-saving days)
+        env:
+          TZ: America/New_York
+        run: npm run coverage
+      - name: Unit tests (UTC)
+        env:
+          TZ: UTC
+        run: npm test
+
+  e2e:
+    name: Browser tests (${{ matrix.browser }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, msedge]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        if: matrix.browser == 'chromium'
+        run: npx playwright install --with-deps --no-shell chromium
+      - name: Check Microsoft Edge
+        if: matrix.browser == 'msedge'
+        run: |
+          if ! command -v microsoft-edge >/dev/null; then npx playwright install --with-deps msedge; fi
+          microsoft-edge --version
+      - name: Tracking, stale tabs, park / reopen / close, 30-minute notification, stats
+        env:
+          BROWSER_CHANNEL: ${{ matrix.browser }}
+        run: node tests/e2e.mjs .
+      - name: v0.4 features and stats charts
+        env:
+          BROWSER_CHANNEL: ${{ matrix.browser }}
+        run: node tests/e2e-v04.mjs .

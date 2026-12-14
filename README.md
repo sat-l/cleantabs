@@ -116,12 +116,17 @@ It's **off by default**. To turn it on:
 Plain JavaScript (ES modules), no build step. See [`plan.md`](plan.md) for the design.
 
 ```sh
-node tests/unit.mjs .                         # unit tests
-CHROME_PATH=/path/to/chrome node tests/e2e.mjs . /tmp/shots   # end-to-end tests (need Playwright)
-node tests/e2e-v04.mjs . /tmp/shots
+npm ci                                        # dev tools only (fake-indexeddb, Playwright); the extension has no dependencies
+npm test                                      # unit tests: service worker, stats, views, config, AI clustering
+npm run coverage                              # same, with a coverage table (fails under 85% of lines)
+npm run e2e                                   # loads the real extension in headless Chromium
+BROWSER_CHANNEL=msedge npm run e2e            # same, in the installed Microsoft Edge
 node tests/e2e-step2.mjs . /tmp/shots          # AI grouping, needs the model files in models/
 node tests/screenshots.mjs . docs/screenshots  # regenerate README screenshots
 ```
+
+The [Tests workflow](.github/workflows/tests.yml) runs the unit tests (with coverage) and the browser
+tests in Chromium and Edge on every push. It keeps no caches or artifacts.
 
 Releases are automatic: bump `version` in `manifest.json` on `main` and the
 [Release workflow](.github/workflows/release.yml) builds the zip and publishes `v<version>`.

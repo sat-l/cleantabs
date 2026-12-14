@@ -24,11 +24,14 @@ function hm(s) {
 
 /** Local date key YYYY-MM-DD for "today", where the day starts at day_starts_at (e.g. 04:00). */
 export function dayKey(ts, config) {
-  const shifted = new Date(ts - hm(config.stats.day_starts_at) * 60000);
-  const y = shifted.getFullYear();
-  const mo = String(shifted.getMonth() + 1).padStart(2, "0");
-  const d = String(shifted.getDate()).padStart(2, "0");
-  return `${y}-${mo}-${d}`;
+  // Work on the local clock, not by subtracting hours: on daylight-saving days a fixed
+  // 4-hour shift lands on the wrong side of the boundary for an hour.
+  const d = new Date(ts);
+  if (d.getHours() * 60 + d.getMinutes() < hm(config.stats.day_starts_at)) d.setDate(d.getDate() - 1);
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${dd}`;
 }
 
 export function inQuietHours(ts, quiet) {

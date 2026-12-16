@@ -50,3 +50,22 @@ export function timeAgo(ms) {
   if (h < 24) return `${h}h ago`;
   return `${Math.floor(h / 24)}d ago`;
 }
+
+/** Stopwatch-style clock: "0:42", "12:05", "1:03:09". */
+export function formatClock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/**
+ * Today's active time for a tab, live: what is saved in the timelog plus the time since the
+ * service worker last saved, if this tab is the one being counted right now.
+ * `current` is the service worker's session record ({ tabId, since }) or null when nothing counts.
+ */
+export function liveTodayMs(savedMs, current, tabId, now = Date.now()) {
+  const ticking = current?.tabId === tabId && typeof current.since === "number";
+  return { ms: savedMs + (ticking ? Math.max(0, now - current.since) : 0), ticking };
+}

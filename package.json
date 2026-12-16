@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test tests/unit.mjs tests/*.test.mjs",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=75 tests/unit.mjs tests/*.test.mjs",
-    "e2e": "node tests/e2e.mjs . && node tests/e2e-v04.mjs ."
+    "e2e": "node tests/e2e.mjs . && node tests/e2e-v04.mjs . && node tests/e2e-timer.mjs ."
   },
   "devDependencies": {
     "fake-indexeddb": "6.2.9",

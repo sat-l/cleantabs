@@ -68,3 +68,7 @@ jobs:
         env:
           BROWSER_CHANNEL: ${{ matrix.browser }}
         run: node tests/e2e-v04.mjs .
+      - name: Active tab highlight and live timer
+        env:
+          BROWSER_CHANNEL: ${{ matrix.browser }}
+        run: node tests/e2e-timer.mjs .

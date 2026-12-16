@@ -126,3 +126,22 @@ console.log("windows view tests passed");
   assert.deepEqual(s.map((x) => [x.kind, x.projectId]), [["add", "S"]]);
 }
 console.log("category tests passed");
+
+// active tab timer (issue #2)
+{
+  const { formatClock, liveTodayMs } = await import(root + "/src/lib/util.js");
+  assert.equal(formatClock(0), "0:00");
+  assert.equal(formatClock(42_900), "0:42");
+  assert.equal(formatClock(12 * 60e3 + 5e3), "12:05");
+  assert.equal(formatClock(3600e3 + 3 * 60e3 + 9e3), "1:03:09");
+  assert.equal(formatClock(-5), "0:00");
+  const now = 1_000_000;
+  // counted tab: saved time plus time since the last save
+  assert.deepEqual(liveTodayMs(60e3, { tabId: 7, since: now - 5e3 }, 7, now), { ms: 65e3, ticking: true });
+  // another tab is counted (or idle / unfocused): show saved time, paused
+  assert.deepEqual(liveTodayMs(60e3, { tabId: 8, since: now - 5e3 }, 7, now), { ms: 60e3, ticking: false });
+  assert.deepEqual(liveTodayMs(60e3, null, 7, now), { ms: 60e3, ticking: false });
+  // clock skew never makes time go backwards
+  assert.deepEqual(liveTodayMs(60e3, { tabId: 7, since: now + 5e3 }, 7, now), { ms: 60e3, ticking: true });
+}
+console.log("timer tests passed");

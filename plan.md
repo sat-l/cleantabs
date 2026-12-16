@@ -138,6 +138,10 @@ Decided:
 
 ## 8. Progress
 
+- **v0.4.2 (issue #2):** the side panel highlights the active tab (accent bar + background) and
+  shows a live badge with its total active time today, ticking every second while the tab is
+  being counted and greyed out (paused) when idle or the window isn't focused. Only that row
+  has a timer; it follows tab switches without waiting for the 15 s refresh. Test: `tests/e2e-timer.mjs`.
 - **v0.4.0 (user requests):** `features.projects: false` switches off AI projects, suggestions,
   project tab-group sync, "Move to" and project stats (data kept; flip to true to restore).
   Default view = Windows. Per-tab Park icon. Domain view "Own window" (moves a domain's tabs

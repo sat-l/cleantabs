@@ -1,6 +1,6 @@
 import { getConfig, formatDuration } from "../../lib/config.js";
 import { db } from "../../lib/db.js";
-import { dayKey, timeAgo, isIgnored } from "../../lib/util.js";
+import { dayKey, timeAgo, isIgnored, formatClock, liveTodayMs } from "../../lib/util.js";
 import { groupByDomain, groupByRecency, groupByWindow, findStale, lastUsed } from "../../lib/views.js";
 import { suggest, downloadModel } from "../../ai/engine.js";
 
@@ -107,7 +107,13 @@ async function load() {
   const suggestions = (store.suggestions ?? [])
     .map((s) => ({ ...s, items: s.items.filter((i) => openIds.has(i.id)) }))
     .filter((s) => s.items.length >= (s.kind === "add" ? 1 : 2));
+  // The highlighted tab: the active tab of the window this panel belongs to. If that isn't a
+  // tracked tab (e.g. the panel was opened as a page), fall back to the tab being counted.
+  const here = windows.find((w) => w.focused)?.id;
+  const activeHere = liveTabs.find((t) => t.active && t.windowId === here && open.some((r) => r.tabId === t.id));
+  const activeTabId = activeHere?.id ?? session.current?.tabId ?? null;
   return {
+    activeTabId,
     open, parked, live, windows, projects: projects.filter((p) => !p.archived).sort((a, b) => b.lastActiveAt - a.lastActiveAt),
     snoozes: store.snoozes ?? {}, suggestions, current: session.current, warnings: session.configWarnings ?? [], today,
   };
@@ -133,7 +139,8 @@ function moveSelect(r, d) {
 }
 
 function tabRow(r, d, { meta, selectable, parkedRow, movable, onRemove } = {}) {
-  const isCurrent = d.current?.tabId === r.tabId && !parkedRow;
+  // Suggestion rows (onRemove) repeat tabs shown elsewhere; keep the highlight and timer on one row.
+  const isCurrent = d.activeTabId != null && d.activeTabId === r.tabId && !parkedRow && !onRemove;
   const check = selectable
     ? el("input", {
         type: "checkbox",
@@ -162,6 +169,7 @@ function tabRow(r, d, { meta, selectable, parkedRow, movable, onRemove } = {}) {
     check,
     favicon(r),
     el("div", { class: "text" }, el("div", { class: "title" }, r.title || r.url), el("div", { class: "meta" }, meta)),
+    isCurrent ? liveTimer(r, d) : null,
     movable && projectsOn() ? moveSelect(r, d) : null,
     x
   );
@@ -202,10 +210,38 @@ function todayMs(d, url) {
   return d.today.filter((t) => t.url === url).reduce((s, t) => s + t.activeMs, 0);
 }
 
+// ---------- active tab timer ----------
+/** Badge on the active tab's row: its total active time today, ticking while it is being counted. */
+function liveTimer(r, d) {
+  const t = el("span", { class: "live-timer", "data-url": r.url });
+  paintTimer(t, d, Date.now());
+  return t;
+}
+function paintTimer(t, d, now) {
+  const { ms, ticking } = liveTodayMs(todayMs(d, t.dataset.url), d.current, d.activeTabId, now);
+  t.textContent = formatClock(ms);
+  t.classList.toggle("paused", !ticking);
+  t.title = ticking ? "Active time on this page today" : "Active time on this page today (paused: idle or window not focused)";
+}
+/** Runs every second; touches only the timer text, never redraws the list. */
+function tickTimer() {
+  const t = document.querySelector(".row.current .live-timer");
+  if (t && data) paintTimer(t, data, Date.now());
+}
+let scrolledTo = null;
+function scrollToActive() {
+  if (data.activeTabId === scrolledTo) return;
+  const row = document.querySelector(".row.current");
+  if (!row) return;
+  scrolledTo = data.activeTabId;
+  row.scrollIntoView({ block: "nearest" });
+}
+
 function metaFor(r, d) {
   const parts = [];
   const ms = todayMs(d, r.url);
-  if (ms >= 60000) parts.push(`${formatDuration(ms)} today`);
+  // The active tab shows its time in the live timer badge instead.
+  if (ms >= 60000 && r.tabId !== d.activeTabId) parts.push(`${formatDuration(ms)} today`);
   parts.push(`used ${timeAgo(Date.now() - lastUsed(r, config))}`);
   return parts.join(" · ");
 }
@@ -454,6 +490,7 @@ function render() {
   if (focused) return; // don't wipe what the user is typing; next refresh will catch up
   list.replaceChildren(...blocks);
   updateCollapseButton();
+  scrollToActive();
 }
 
 function showFatal(err) {
@@ -498,7 +535,15 @@ async function main() {
   chrome.windows.onCreated.addListener(scheduleRefresh);
   chrome.windows.onRemoved.addListener(scheduleRefresh);
   chrome.storage.onChanged.addListener((changes, area) => { if (area === "local" && changes.suggestions) scheduleRefresh(); });
+  // Counting started, stopped (idle, window lost focus) or moved to another tab: update the
+  // highlight and timer. Plain clock restarts on each save keep the same tabId and are ignored,
+  // since every refresh itself saves.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const c = area === "session" && changes.current;
+    if (c && (c.oldValue?.tabId ?? null) !== (c.newValue?.tabId ?? null)) scheduleRefresh();
+  });
   setInterval(refresh, Math.max(5, config.ui.refresh_sec) * 1000);
+  setInterval(tickTimer, 1000);
   setInterval(() => runAI(false), 60000);
   await refresh();
   runAI(false);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "cleantabs",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Tracks your tabs and organizes them into what you're working on. Everything stays on your computer.",
   "minimum_chrome_version": "116",
   "background": { "service_worker": "src/background/sw.js", "type": "module" },
